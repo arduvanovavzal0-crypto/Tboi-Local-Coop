@@ -1,0 +1,59 @@
+
+name: Build Android APKs
+
+on:
+  push:
+    paths:
+      - 'isaac-lan-coop-complete-source.zip'
+      - '.github/workflows/build-apks.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK components
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Extract project
+        run: |
+          mkdir project
+          unzip -q isaac-lan-coop-complete-source.zip -d project
+          find project -maxdepth 2 -type f | sort
+
+      - name: Build APKs
+        run: |
+          gradle -p project :host-app:assembleDebug :remote-client:assembleDebug --stacktrace
+
+      - name: Upload APKs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: isaac-coop-debug-apks
+          path: |
+            project/host-app/build/outputs/apk/debug/*.apk
+            project/remote-client/build/outputs/apk/debug/*.apk
+          if-no-files-found: warn
+          retention-days: 14
